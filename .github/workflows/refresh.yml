@@ -22,10 +22,22 @@ jobs:
           AWS_DEFAULT_REGION: us-east-1
           ATHENA_OUTPUT_BUCKET: ${{ secrets.ATHENA_OUTPUT_BUCKET }}
         run: node scripts/fetch-coffee.js
+      - name: Validate record count
+        run: |
+          COUNT=$(node -e "const d=require('./data/coffee.json');console.log(d.length)")
+          echo "Record count: $COUNT"
+          if [ "$COUNT" -lt 20000 ]; then
+            echo "ERROR: Only $COUNT records — expected at least 20,000. Aborting."
+            exit 1
+          fi
+      - name: Update README count
+        run: |
+          COUNT=$(node -e "const d=require('./data/coffee.json');console.log(d.length)")
+          sed -i "s/<!-- RECORD_COUNT_START -->.*<!-- RECORD_COUNT_END -->/<!-- RECORD_COUNT_START -->${COUNT}<!-- RECORD_COUNT_END -->/" README.md
       - name: Commit updated data
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data/coffee.json
+          git add data/coffee.json README.md
           git diff --staged --quiet || git commit -m "chore: refresh coffee data $(date -u +%Y-%m-%d)"
           git push
